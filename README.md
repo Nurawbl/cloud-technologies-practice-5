@@ -1,37 +1,41 @@
-# Практическая работа №5 — облачное развертывание
+# Облачные технологии — практические работы 5–9
 
-Вариант 10: файловое хранилище (`/files`). Минимальное приложение Node.js/Express для публикации на Render или другой PaaS, указанный преподавателем.
+**Вариант 10: файловый каталог метаданных.** Репозиторий содержит последовательные работы по облачной публикации, REST API, PostgreSQL, мониторингу и пользовательскому интерфейсу.
 
-## Запуск локально
+## Итоговый проект
+
+Код накопленного приложения находится в [practice-7](practice-7/); интерфейс практики №9 лежит в [practice-7/public](practice-7/public/). Статические HTML/CSS/JavaScript обслуживаются Express, а каталог API и база PostgreSQL используются совместно с предыдущими работами.
+
+- [Отчет и инструкция №9](practice-9/)
+- [Отчет №8](practice-8/report-practical-work-8.md)
+- [Отчет №7](practice-7/report-practical-work-7.md)
+- [Публичный веб-интерфейс](https://cloud-practice-7-variant-10.onrender.com)
+- [API: список файлов](https://cloud-practice-7-variant-10.onrender.com/api/files)
+- [Health приложения](https://cloud-practice-7-variant-10.onrender.com/health)
+- [Health PostgreSQL](https://cloud-practice-7-variant-10.onrender.com/health/db)
+
+## Локальный запуск
+
+В Windows PowerShell откройте папку practice-7 и выполните:
 
 ```powershell
-npm install
+npm.cmd install
 $env:STUDENT_VARIANT = '10'
-npm start
+$env:DATABASE_URL = 'ваша строка подключения PostgreSQL'
+npm.cmd start
 ```
 
-Откройте `http://localhost:3000/`, `http://localhost:3000/info` и `http://localhost:3000/files`.
+Затем откройте http://localhost:3000/. Строку DATABASE_URL не публикуйте и не добавляйте в GitHub.
 
-## Данные endpoint
+## Основные маршруты
 
-`GET /files` возвращает три демонстрационные записи с полями `id`, `name`, `type`, `sizeMb`, `owner`. Каталог демонстрационный: файлы физически в облачное хранилище не загружаются.
+| Метод | Путь | Действие |
+|---|---|---|
+| GET | /api/files | Список файлов |
+| GET | /api/files/:id | Запись по ID |
+| POST | /api/files | Создать запись |
+| PUT | /api/files/:id | Обновить запись |
+| GET | /health | Проверить HTTP-приложение |
+| GET | /health/db | Проверить PostgreSQL |
 
-## Развертывание
-
-Создайте публичный GitHub-репозиторий, отправьте туда файлы проекта. В Render выберите New → Web Service и подключите репозиторий. Значения:
-
-- Branch: `main`
-- Runtime: `Node`
-- Build Command: `npm install`
-- Start Command: `npm start`
-- Plan: доступный бесплатный план
-- Environment: `STUDENT_VARIANT=10`
-
-После успешной публикации проверьте `https://<имя-сервиса>.onrender.com/`, `/info` и `/files`. Подставьте фактическую ссылку в отчет. Не добавляйте пароли и токены в код или GitHub.
-
-## Файлы
-
-- `package.json` — метаданные, зависимость Express и команда запуска.
-- `server.js` — HTTP-сервер, маршруты и пример ответа JSON.
-- `.gitignore` — исключает зависимости и локальные секреты.
-- `.env.example` — пример локальной конфигурации; не содержит секретов.
+Учебный каталог хранит метаданные файлов (название, MIME-тип, размер и владелец); физическая загрузка бинарных файлов не реализована.
