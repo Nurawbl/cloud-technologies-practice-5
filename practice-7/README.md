@@ -1,6 +1,6 @@
-# Практическая работа №7 — вариант 10
+# Практические работы №7–8 — вариант 10
 
-Тема: безопасность, мониторинг и надёжность облачного каталога файлов. Проект продолжает практику №6 и использует Node.js, Express и PostgreSQL.
+Тема №7: безопасность, мониторинг и надёжность. Практика №8 расширяет проект полным CRUD API и итоговой защитой облачной информационной системы. Проект продолжает практику №6 и использует Node.js, Express и PostgreSQL.
 
 ## Публичный сервис
 
@@ -21,9 +21,9 @@
 | GET | /health/db | Проверяет соединение с PostgreSQL: 200 или 503 |
 | GET | /api/files | Возвращает каталог из cloud_files |
 | GET | /api/files/:id | Возвращает файл; неверный id даёт 400, отсутствующий — 404 |
-| POST | /api/files | Создаёт запись; проверяет name, contentType, sizeMb и owner; успех — 201 |
+| POST | /api/files | Создаёт запись; проверяет name, contentType, sizeMb и owner; успех — 201 |\n| PUT | /api/files/:id | Полностью обновляет запись с повторной валидацией; успех — 200, отсутствие — 404 |
 
-Таблица создаётся автоматически. Если она пуста, приложение добавляет три демонстрационные записи. SQL-параметры передаются отдельно от запроса. Технические ошибки записываются в журнал Render, а клиент получает безопасный ответ без строки подключения и внутренних деталей PostgreSQL.
+Таблица создаётся автоматически. При старте приложение проверяет и при необходимости добавляет пять демонстрационных записей; повторный запуск не создаёт дубликаты. SQL-параметры передаются отдельно от запроса. Технические ошибки записываются в журнал Render, а клиент получает безопасный ответ без строки подключения и внутренних деталей PostgreSQL.
 
 ## Локальный запуск в Windows PowerShell
 
@@ -47,7 +47,7 @@ Invoke-WebRequest http://localhost:3000/health
 Invoke-WebRequest http://localhost:3000/health/db
 Invoke-WebRequest http://localhost:3000/api/files
 Invoke-WebRequest http://localhost:3000/api/files/1
-Invoke-WebRequest http://localhost:3000/api/files/999999
+Invoke-WebRequest http://localhost:3000/api/files/999999\n$update = @{ name = 'lecture-cloud.pdf'; contentType = 'application/pdf'; sizeMb = 2.4; owner = 'student01' } | ConvertTo-Json\nInvoke-WebRequest -Method Put -Uri 'http://localhost:3000/api/files/1' -ContentType 'application/json' -Body $update
 ```
 
 Корректный POST-запрос:
@@ -71,3 +71,4 @@ Invoke-WebRequest -Method Post -Uri 'http://localhost:3000/api/files' -ContentTy
 ## Конфиденциальность
 
 Файл `.env` и папка `node_modules` указаны в `.gitignore`. В репозитории оставлен безопасный шаблон `.env.example`; реальная строка подключения хранится в переменных окружения Render и не коммитится.
+\n## Практическая работа №8\n\nИтоговый отчет и ответы для защиты находятся в [practice-8/report-practical-work-8.md](../practice-8/report-practical-work-8.md). Практика №8 использует этот же опубликованный сервис и добавляет полный цикл CRUD: получение списка и записи, создание и обновление.\n
