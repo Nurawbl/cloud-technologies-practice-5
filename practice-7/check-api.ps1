@@ -45,6 +45,13 @@ else {
   $checks += [pscustomobject]@{ Name = 'GET /api/files'; Path = '/api/files'; Expected = 200 }
   $checks += [pscustomobject]@{ Name = 'GET /api/files/1'; Path = '/api/files/1'; Expected = 200 }
   $checks += [pscustomobject]@{ Name = 'GET /api/files/999999'; Path = '/api/files/999999'; Expected = 404 }
+  $putBody = @{
+    name = 'lecture-cloud.pdf'
+    contentType = 'application/pdf'
+    sizeMb = 2.4
+    owner = 'student01'
+  } | ConvertTo-Json -Compress
+  $checks += [pscustomobject]@{ Name = 'PUT /api/files/1'; Path = '/api/files/1'; Method = 'PUT'; Body = $putBody; Expected = 200 }
   $checks += [pscustomobject]@{ Name = 'POST с отсутствующими полями'; Path = '/api/files'; Method = 'POST'; Body = '{"name":"incomplete.txt"}'; Expected = 400 }
   $checks += [pscustomobject]@{ Name = 'GET /health'; Path = '/health'; Expected = 200 }
   $checks += [pscustomobject]@{ Name = 'GET /health/db'; Path = '/health/db'; Expected = 200 }
