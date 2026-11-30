@@ -1,0 +1,9 @@
+{
+  "name": "cloud-project-variant-10",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Practice 5: cloud deployment, file storage catalog endpoint",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^5.0.0" }
+}
