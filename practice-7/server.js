@@ -1,5 +1,6 @@
 const express = require('express');
 const { Pool } = require('pg');
+const path = require('path');
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -29,6 +30,7 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: '32kb' }));
+app.use(express.static(path.join(__dirname, 'public')));
 
 const demoFiles = [
   { name: 'lecture-cloud.pdf', contentType: 'application/pdf', sizeMb: 2.4, owner: 'student01' },
@@ -55,10 +57,6 @@ async function initializeDatabase() {
 function asyncHandler(handler) {
   return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 }
-
-app.get('/', (_req, res) => {
-  res.type('text').send('Cloud file catalog — practice 7, variant ' + variant);
-});
 
 // Liveness probe: reports that the HTTP application is running.
 app.get('/health', (_req, res) => {
