@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10251f">
+  <meta name="description" content="Облачный каталог метаданных файлов — вариант 10">
+  <title>CloudFiles — файловый каталог</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/script.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="CloudFiles — на главную">
+      <span class="brand-mark" aria-hidden="true">C</span>
+      <span>cloud<span class="brand-light">files</span></span>
+    </a>
+    <nav class="main-nav" aria-label="Главная навигация">
+      <a class="nav-link active" href="#catalog">Каталог</a>
+      <a class="nav-link" href="#editor">Добавить файл</a>
+      <a class="nav-link" href="#about">О проекте</a>
+    </nav>
+    <a class="api-status" href="/health/db" target="_blank" rel="noreferrer">
+      <span class="status-dot" id="healthDot"></span>
+      <span id="healthLabel">Проверяем API</span>
+    </a>
+  </header>
+
+  <main id="home">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> ОБЛАЧНОЕ ХРАНИЛИЩЕ · ВАРИАНТ 10</div>
+        <h1>Ваши файлы.<br><span>В одном месте.</span></h1>
+        <p>Каталог метаданных с постоянным хранением в PostgreSQL. Добавляйте записи, обновляйте сведения и следите за состоянием API.</p>
+        <a class="button button-dark" href="#catalog">Открыть каталог <span aria-hidden="true">↓</span></a>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
+        <div class="cloud-shape"><span></span><span></span><span></span></div>
+        <div class="floating-file file-one"><i class="file-icon pdf">PDF</i><span><b>lecture-cloud.pdf</b><small>2.4 MB · student01</small></span><em>↗</em></div>
+        <div class="floating-file file-two"><i class="file-icon image">IMG</i><span><b>diagram.png</b><small>1.1 MB · student02</small></span><em>↗</em></div>
+        <div class="hero-caption">ПРОСТО. НАДЁЖНО. В ОБЛАКЕ.</div>
+      </div>
+      <div class="hero-index">01 <span>/ 03</span></div>
+    </section>
+
+    <section class="catalog section-wrap" id="catalog">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> ВАШЕ ПРОСТРАНСТВО</div>
+          <h2>Каталог файлов</h2>
+          <p class="section-subtitle">Метаданные, синхронизированные с облачной базой данных.</p>
+        </div>
+        <button class="button button-green" id="newFileButton" type="button">＋ <span>Новая запись</span></button>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <span class="stat-label">ЗАПИСЕЙ В КАТАЛОГЕ</span>
+          <strong id="fileCount">—</strong>
+          <span class="stat-note">облачных объектов</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">ОБЩИЙ ОБЪЁМ</span>
+          <strong id="totalSize">—</strong>
+          <span class="stat-note">сумма размеров файлов</span>
+        </div>
+        <div class="stat-card stat-card-wide">
+          <span class="stat-label">ХРАНИЛИЩЕ</span>
+          <strong><span class="mini-status" id="dbDot"></span><span id="dbLabel">Проверяем подключение</span></strong>
+          <span class="stat-note">PostgreSQL · Render</span>
+        </div>
+      </div>
+
+      <div class="list-toolbar">
+        <div><span class="table-title">Все файлы</span><span class="result-count" id="resultCount"></span></div>
+        <button class="text-button" id="refreshButton" type="button"><span aria-hidden="true">↻</span> Обновить</button>
+      </div>
+      <div id="listState" class="state-message" role="status" aria-live="polite">Загружаем каталог…</div>
+      <div id="fileList" class="file-list" aria-live="polite"></div>
+    </section>
+
+    <section class="editor-section section-wrap" id="editor">
+      <div class="editor-intro">
+        <div class="eyebrow eyebrow-light"><span class="eyebrow-line"></span> УПРАВЛЕНИЕ ДАННЫМИ</div>
+        <h2 id="formHeading">Добавить в каталог</h2>
+        <p>Заполните описание файла. Изменения сохраняются в PostgreSQL и останутся после обновления страницы.</p>
+        <div class="editor-decoration" aria-hidden="true">+</div>
+      </div>
+      <form id="fileForm" class="file-form" novalidate>
+        <input type="hidden" id="editingId">
+        <div class="form-topline">
+          <span id="formMode">НОВАЯ ЗАПИСЬ</span>
+          <span class="required-note">* обязательные поля</span>
+        </div>
+        <label for="name">Название файла <span>*</span></label>
+        <input id="name" name="name" type="text" maxlength="255" placeholder="например, project-report.pdf" required>
+        <div class="form-grid">
+          <div>
+            <label for="contentType">MIME-тип <span>*</span></label>
+            <input id="contentType" name="contentType" type="text" maxlength="255" placeholder="application/pdf" required>
+          </div>
+          <div>
+            <label for="sizeMb">Размер, MB <span>*</span></label>
+            <input id="sizeMb" name="sizeMb" type="number" min="0" step="0.01" placeholder="2.4" required>
+          </div>
+        </div>
+        <label for="owner">Владелец <span>*</span></label>
+        <input id="owner" name="owner" type="text" maxlength="255" placeholder="student01" required>
+        <p class="form-error" id="formError" role="alert" hidden></p>
+        <div class="form-actions">
+          <button class="button button-green button-submit" id="submitButton" type="submit">Сохранить запись <span aria-hidden="true">↗</span></button>
+          <button class="button button-quiet" id="cancelEditButton" type="button" hidden>Отмена</button>
+        </div>
+        <p class="privacy-note"><span aria-hidden="true">◈</span> Данные передаются через REST API. Секреты подключения остаются на сервере.</p>
+      </form>
+    </section>
+
+    <section class="about section-wrap" id="about">
+      <div class="about-number">№ 10</div>
+      <div>
+        <div class="eyebrow"><span class="eyebrow-line"></span> ОБ УЧЕБНОМ ПРОЕКТЕ</div>
+        <h2>Интерфейс — API — база данных</h2>
+        <p>Браузерная часть работает через fetch и не подключается к базе напрямую. Express проверяет запросы, PostgreSQL хранит метаданные, а Render публикует приложение в интернете.</p>
+      </div>
+      <a class="about-link" href="https://github.com/Nurawbl/cloud-technologies-practice-5" target="_blank" rel="noreferrer">Исходный код <span aria-hidden="true">↗</span></a>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <a class="brand brand-footer" href="#home"><span class="brand-mark" aria-hidden="true">C</span><span>cloud<span class="brand-light">files</span></span></a>
+    <span>Практическая работа №9 · Облачные технологии</span>
+    <span>Node.js · Express · PostgreSQL</span>
+  </footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
