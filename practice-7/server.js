@@ -3,12 +3,15 @@ const { Pool } = require('pg');
 const path = require('node:path');
 const { setupAuth, throttle, wrap } = require('./auth');
 
+const { storageRoutes } = require('./storage');
+
 const schema = [
   'CREATE TABLE IF NOT EXISTS cloud_files (id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, content_type TEXT NOT NULL, size_mb NUMERIC(10,2) NOT NULL CHECK (size_mb >= 0), owner TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())',
   'CREATE TABLE IF NOT EXISTS cloud_users (id UUID PRIMARY KEY, username TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())',
   'CREATE TABLE IF NOT EXISTS cloud_sessions (token_hash TEXT PRIMARY KEY, user_id UUID NOT NULL REFERENCES cloud_users(id) ON DELETE CASCADE, expires_at TIMESTAMPTZ NOT NULL)',
   'CREATE INDEX IF NOT EXISTS session_expiry ON cloud_sessions(expires_at)',
   'CREATE TABLE IF NOT EXISTS private_files (id BIGSERIAL PRIMARY KEY, user_id UUID NOT NULL REFERENCES cloud_users(id), name TEXT NOT NULL, content_type TEXT NOT NULL, size_mb NUMERIC(10,2) NOT NULL CHECK (size_mb >= 0), created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())',
+  'ALTER TABLE private_files ADD COLUMN IF NOT EXISTS payload BYTEA CHECK (octet_length(payload) BETWEEN 1 AND 5242880)',
   'CREATE INDEX IF NOT EXISTS files_by_user ON private_files(user_id,id)'
 ];
 
@@ -64,7 +67,9 @@ function createApp(db, env = process.env) {
       if ((origin && origin !== expected) || req.get('sec-fetch-site') === 'cross-site') {
         return res.status(403).json({ error: 'Запрос с другого сайта отклонён.' });
       }
-      if (!req.is('application/json')) return res.status(415).json({ error: 'Требуется JSON.' });
+      const upload = req.method === 'POST' && req.path === '/files/upload';
+      if (upload && !req.is('application/octet-stream')) return res.status(415).json({ error: 'Ожидается файл.' });
+      if (!upload && !req.is('application/json')) return res.status(415).json({ error: 'Требуется JSON.' });
     }
     next();
   }, express.json({ limit: '8kb' }), wrap(async (_req, res, next) => {
@@ -81,7 +86,7 @@ function createApp(db, env = process.env) {
     res.json(result.rows);
   }));
 
-  const columns = 'f.id,f.name,f.content_type,f.size_mb,f.created_at,u.username AS owner';
+  const columns = 'f.id,f.name,f.content_type,f.size_mb,f.created_at,u.username AS owner,octet_length(f.payload) AS size_bytes';
   const scope = 'f.user_id=u.id AND (f.user_id=$1 OR $2::boolean)';
   const select = 'SELECT ' + columns + ' FROM private_files f, cloud_users u WHERE ' + scope;
   const access = req => [req.user.id, req.user.role === 'admin'];
@@ -95,6 +100,7 @@ function createApp(db, env = process.env) {
     }
     next();
   });
+  storageRoutes(app, db, access);
   app.get('/api/files', wrap(async (req, res) => {
     const result = await db.query(select + ' ORDER BY f.id DESC', access(req));
     res.json(result.rows);
@@ -110,7 +116,7 @@ function createApp(db, env = process.env) {
   }));
   app.put('/api/files/:id', validateFile, wrap(async (req, res) => {
     const sql = 'UPDATE private_files f SET name=$4,content_type=$5,size_mb=$6 FROM cloud_users u WHERE ' +
-      scope + ' AND f.id=$3 RETURNING ' + columns;
+      scope + ' AND f.id=$3 AND f.payload IS NULL RETURNING ' + columns;
     sendOne(await db.query(sql, [...access(req), req.params.id, ...req.fields]), res);
   }));
   app.use(express.static(path.join(__dirname, 'public'), { cacheControl: false }));
@@ -118,7 +124,7 @@ function createApp(db, env = process.env) {
   app.use((err, _req, res, _next) => {
     const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 500 ? err.status : 500;
     console.error('Request failed', status, err.code || err.type || 'unknown');
-    res.status(status).json({ error: status === 500 ? 'Ошибка сервера. Повторите попытку позже.' : 'Некорректный запрос.' });
+    res.status(status).json({ error: status === 413 ? 'Превышен допустимый размер данных.' : status === 500 ? 'Ошибка сервера. Повторите попытку позже.' : 'Некорректный запрос.' });
   });
   init().catch(err => console.error('Database initialization failed', err.code));
   return app;

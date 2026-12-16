@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10251f">
-  <meta name="description" content="Облачный каталог метаданных файлов — вариант 10">
+  <meta name="description" content="Облачное хранилище файлов — вариант 10">
   <title>CloudFiles — файловый каталог</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=2">
-  <script src="/script.js?v=2" defer></script>
+  <link rel="stylesheet" href="/style.css?v=3">
+  <script src="/script.js?v=3" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -20,7 +20,7 @@
     </a>
     <nav id="nav" hidden class="main-nav" aria-label="Главная навигация">
       <a class="nav-link active" href="#catalog">Каталог</a>
-      <a class="nav-link" href="#editor">Добавить запись</a>
+      <a class="nav-link" href="#editor">Описание без файла</a>
       <a class="nav-link" href="#about">О проекте</a>
     </nav>
     <a class="api-status" href="/health/db" target="_blank" rel="noreferrer">
@@ -34,7 +34,7 @@
       <div class="hero-copy">
         <div class="eyebrow"><span class="eyebrow-line"></span> ОБЛАЧНЫЙ КАТАЛОГ · ВАРИАНТ 10</div>
         <h1>Ваши файлы.<br><span>Личный каталог.</span></h1>
-        <p>Сохраняйте названия, типы и размеры файлов. Откройте свой каталог с любого устройства, войдя в аккаунт.</p>
+        <p>Загрузите документ с компьютера и скачайте его на телефоне. Для доступа к файлам войдите в свой аккаунт.</p>
       </div>
       <form id="authForm" class="file-form auth">
         <h2 id="authTitle">Вход в CloudFiles</h2>
@@ -70,9 +70,25 @@
           <p class="section-subtitle" id="catalogInfo"></p>
           <button type="button" class="text-button archive" hidden id="archive">Открыть архив</button>
         </div>
-        <button class="button button-green" id="newFileButton" type="button">＋ <span>Новая запись</span></button>
+        <button class="button button-quiet" id="newFileButton" type="button">＋ <span>Описание без файла</span></button>
       </div>
 
+      <section id="uploadPanel" aria-label="Загрузка в хранилище">
+        <div id="dropZone" class="drop-zone">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18H5a4 4 0 0 1-1-7.9 7 7 0 0 1 13.7-1.3A4.7 4.7 0 0 1 19 18h-2M12 21V10m-4 4 4-4 4 4"/></svg>
+          <div>
+            <strong id="uploadName">Перетащите файл сюда</strong>
+            <p id="formats">PDF, DOCX, XLSX, PPTX, TXT, JPG, PNG, WebP · до 5 МБ</p>
+          </div>
+          <input id="filePicker" type="file" accept=".pdf,.docx,.xlsx,.pptx,.txt,.jpg,.jpeg,.png,.webp" hidden>
+          <div class="upload-actions">
+            <button id="chooseFile" type="button" class="button button-dark" aria-describedby="formats">Выбрать файл</button>
+            <button id="uploadButton" type="button" class="button button-green" hidden>Загрузить</button>
+            <button id="clearUpload" type="button" class="text-button" hidden>Отмена</button>
+          </div>
+        </div>
+        <p id="uploadStatus" role="status" hidden></p>
+      </section>
       <div class="stats-row">
         <div class="stat-card">
           <span class="stat-label">ЗАПИСЕЙ В КАТАЛОГЕ</span>
@@ -80,9 +96,9 @@
           <span class="stat-note">облачных объектов</span>
         </div>
         <div class="stat-card">
-          <span class="stat-label">ОБЩИЙ ОБЪЁМ</span>
+          <span class="stat-label">ЗАНЯТО В ОБЛАКЕ</span>
           <strong id="totalSize">—</strong>
-          <span class="stat-note">сумма размеров файлов</span>
+          <span class="stat-note"><span id="spaceNote">из 20 МБ на аккаунт</span></span>
         </div>
         <div class="stat-card stat-card-wide">
           <span class="stat-label">ХРАНИЛИЩЕ</span>
@@ -91,6 +107,10 @@
         </div>
       </div>
 
+      <div class="filters">
+        <input id="search" type="search" aria-label="Поиск по названию" placeholder="Поиск по названию" maxlength="255">
+        <select id="ownerFilter" aria-label="Фильтр по владельцу" hidden><option value="">Все владельцы</option></select>
+      </div>
       <div class="list-toolbar">
         <div><span class="table-title">Записи</span><span class="result-count" id="resultCount"></span></div>
         <button class="text-button" id="refreshButton" type="button"><span aria-hidden="true">↻</span> Обновить</button>
@@ -102,8 +122,8 @@
     <section class="editor-section section-wrap" id="editor" hidden>
       <div class="editor-intro">
         <div class="eyebrow eyebrow-light"><span class="eyebrow-line"></span> УПРАВЛЕНИЕ ДАННЫМИ</div>
-        <h2 id="formHeading">Добавить в каталог</h2>
-        <p>Заполните описание файла. Изменения сохраняются в PostgreSQL и останутся после обновления страницы.</p>
+        <h2 id="formHeading">Описание без вложения</h2>
+        <p>Здесь можно сохранить только описание. Чтобы прикрепить сам файл, нажмите «Выбрать файл» в каталоге.</p>
         <div class="editor-decoration" aria-hidden="true">+</div>
       </div>
       <form id="fileForm" class="file-form" novalidate>
@@ -139,7 +159,7 @@
       <div>
         <div class="eyebrow"><span class="eyebrow-line"></span> ОБ УЧЕБНОМ ПРОЕКТЕ</div>
         <h2>Интерфейс — API — база данных</h2>
-        <p>Сервер Express проверяет права доступа. В PostgreSQL хранятся описания файлов, их содержимое на сервер не загружается. Записи видны владельцу и администратору.</p>
+        <p>Сервер Express проверяет права доступа. Облачная PostgreSQL хранит файлы и их описания. Они доступны владельцу и администратору. В учебном проекте используйте только несекретные материалы.</p>
       </div>
       <a class="about-link" href="https://github.com/Nurawbl/cloud-technologies-practice-5" target="_blank" rel="noreferrer">Исходный код <span aria-hidden="true">↗</span></a>
     </section>

@@ -49,34 +49,127 @@ function fileExtension(name) {
   return ext && ext.length <= 5 ? ext.toUpperCase() : 'FILE';
 }
 
-function renderFiles() {
-  countLabel.textContent = String(files.length);
-  resultCount.textContent = String(files.length);
-  const total = files.reduce(function (sum, file) { return sum + Number(file.size_mb || 0); }, 0);
-  totalSizeLabel.textContent = formatSize(total) + ' MB';
+const MiB = 1024 * 1024;
+function displayBytes(value) {
+  if (value >= MiB) return formatSize(value / MiB) + ' МБ';
+  if (value >= 1024) return formatSize(value / 1024) + ' КБ';
+  return value + ' Б';
+}
 
-  if (!files.length) {
-    fileList.innerHTML = '';
-    setListMessage(archive ? 'Архив пуст.' : 'Каталог пока пуст. Добавьте первую запись через форму ниже.');
+function renderFiles() {
+  const owner = el('ownerFilter').value;
+  const search = el('search').value.trim().toLowerCase();
+  const visible = files.filter(f => (!owner || f.owner === owner) && f.name.toLowerCase().includes(search));
+  countLabel.textContent = String(files.length);
+  resultCount.textContent = String(visible.length);
+  const total = files.reduce((sum, file) => sum + Number(file.size_bytes || 0), 0);
+  totalSizeLabel.textContent = archive ? '—' : displayBytes(total);
+  el('spaceNote').textContent = archive ? 'описания без вложений' :
+    user?.role === 'admin' ? 'из 100 МБ всего · по 20 МБ на аккаунт' : 'из 20 МБ на аккаунт';
+  if (!visible.length) {
+    fileList.replaceChildren();
+    setListMessage(search || owner ? 'Ничего не найдено. Измените условия поиска.' :
+      archive ? 'Архив пуст.' : 'Каталог пока пуст. Выберите первый файл для загрузки.');
     return;
   }
-
   hideListMessage();
-  fileList.innerHTML = files.map(function (file) {
+  fileList.innerHTML = visible.map(file => {
     const id = Number(file.id);
-    const safeId = Number.isSafeInteger(id) ? id : 0;
-    const date = file.created_at ? new Date(file.created_at).toLocaleDateString('ru-RU') : '—';
+    const date = new Date(file.created_at).toLocaleDateString('ru-RU');
+    const ext = fileExtension(file.name);
+    const color = ['PDF','DOCX','XLSX'].includes(ext) ? ext.toLowerCase() : '';
+    const size = file.size_bytes ? displayBytes(file.size_bytes) : formatSize(file.size_mb) + ' МБ · Без вложения';
+    const primary = file.size_bytes
+      ? '<a download href="/api/files/' + id + '/download">↓ Скачать</a>'
+      : '<button type="button" class="edit-button" data-id="' + id + '">Изменить</button>';
     return '<article class="file-card">' +
-      '<div class="file-type" aria-hidden="true">' + escapeHtml(fileExtension(file.name)) + '</div>' +
-      '<div class="file-main">' +
-        '<h3 class="file-name">' + escapeHtml(file.name) + '</h3>' +
-        '<div class="file-meta">' + escapeHtml(file.content_type) + '<br>' + formatSize(file.size_mb) + ' MB · добавлен ' + escapeHtml(date) + '</div>' +
-        '<span class="file-owner">Владелец · ' + escapeHtml(file.owner) + '</span>' +
-      '</div>' +
-      (archive ? '' : '<div class="file-actions"><button class="icon-button edit-button" type="button" data-id="' + safeId + '" aria-label="Изменить ' + escapeHtml(file.name) + '" title="Изменить">✎</button></div>') +
-    '</article>';
+      '<div class="file-type ' + color + '" aria-hidden="true">' + escapeHtml(ext) + '</div>' +
+      '<div class="file-main"><h3 class="file-name">' + escapeHtml(file.name) + '</h3>' +
+      '<div class="file-meta">' + (file.size_bytes ? '' : escapeHtml(file.content_type) + '<br>') +
+      size + ' · ' + escapeHtml(date) + '</div>' +
+      '<span class="file-owner">Владелец · ' + escapeHtml(file.owner) + '</span></div>' +
+      (archive ? '' : '<div class="file-actions">' + primary +
+      '<button type="button" class="remove" data-id="' + id + '">Удалить</button></div>') + '</article>';
   }).join('');
 }
+
+function updateOwners() {
+  const select = el('ownerFilter');
+  const current = select.value;
+  select.replaceChildren(new Option('Все владельцы', ''));
+  if (user?.role !== 'admin') return;
+  const names = [...new Set(files.map(f => f.owner))].sort();
+  for (const name of names) select.add(new Option(name, name));
+  if (names.includes(current)) select.value = current;
+}
+
+el('search').oninput = renderFiles;
+el('ownerFilter').onchange = renderFiles;
+let selectedFile = null;
+function resetUpload() {
+  selectedFile = null;
+  el('filePicker').value = '';
+  el('uploadName').textContent = 'Перетащите файл сюда';
+  el('chooseFile').hidden = false;
+  el('uploadButton').hidden = el('clearUpload').hidden = el('uploadStatus').hidden = true;
+}
+
+function uploadMessage(message, error = false) {
+  el('uploadStatus').hidden = false;
+  el('uploadStatus').className = error ? 'error' : '';
+  el('uploadStatus').textContent = message;
+}
+
+function choose(list) {
+  if (el('uploadButton').disabled || !list?.length) return;
+  const file = list[0];
+  const count = list.length;
+  resetUpload();
+  if (count !== 1) return uploadMessage('Загружайте по одному файлу.', true);
+  if (!file.size || file.size > 5 * MiB) return uploadMessage('Выберите непустой файл до 5 МБ.', true);
+  if (!/\.(pdf|docx|xlsx|pptx|txt|png|jpe?g|webp)$/i.test(file.name)) return uploadMessage('Выберите один из указанных форматов.', true);
+  selectedFile = file;
+  el('uploadName').textContent = file.name + ' · ' + displayBytes(file.size);
+  el('chooseFile').hidden = true;
+  el('uploadButton').hidden = el('clearUpload').hidden = false;
+  el('uploadButton').focus();
+}
+el('chooseFile').onclick = () => el('filePicker').click();
+el('filePicker').onchange = event => choose(event.target.files);
+el('clearUpload').onclick = resetUpload;
+el('dropZone').ondragover = event => {
+  event.preventDefault();
+  el('dropZone').classList.add('dragging');
+};
+el('dropZone').ondragleave = () => el('dropZone').classList.remove('dragging');
+el('dropZone').ondrop = event => {
+  event.preventDefault();
+  el('dropZone').classList.remove('dragging');
+  choose(event.dataTransfer.files);
+};
+el('uploadButton').onclick = async () => {
+  const file = selectedFile;
+  const account = user;
+  if (!file || !account || archive) return;
+  el('uploadButton').disabled = el('clearUpload').disabled = true;
+  uploadMessage('Загружаем файл…');
+  try {
+    await requestJson('/api/files/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) },
+      body: file
+    });
+    if (account !== user || archive) return;
+    resetUpload();
+    el('search').value = el('ownerFilter').value = '';
+    uploadMessage('Файл «' + file.name + '» загружен.');
+    await loadFiles(false);
+  } catch (error) {
+    if (account === user) uploadMessage(error.message, true);
+  } finally {
+    el('uploadButton').disabled = el('clearUpload').disabled = false;
+  }
+};
 
 async function requestJson(url, options) {
   const response = await fetch(url, options || {});
@@ -106,6 +199,7 @@ async function loadFiles(showLoading) {
     if (current !== revision) return;
     if (!Array.isArray(data)) throw new Error('Сервер вернул неожиданный формат списка');
     files = data;
+    updateOwners();
     renderFiles();
   } catch (error) {
     if (current !== revision) return;
@@ -138,7 +232,7 @@ function clearForm() {
   form.reset();
   el('fileOwner').textContent = user ? 'Владелец · ' + user.username : '';
   document.getElementById('editingId').value = '';
-  document.getElementById('formHeading').textContent = 'Добавить в каталог';
+  document.getElementById('formHeading').textContent = 'Описание без вложения';
   document.getElementById('formMode').textContent = 'НОВАЯ ЗАПИСЬ';
   submitButton.innerHTML = 'Сохранить запись <span aria-hidden="true">↗</span>';
   document.getElementById('cancelEditButton').hidden = true;
@@ -167,9 +261,25 @@ function beginEdit(id) {
   document.getElementById('name').focus({ preventScroll: true });
 }
 
-fileList.addEventListener('click', function (event) {
-  const button = event.target.closest('.edit-button');
-  if (button && !archive) beginEdit(Number(button.dataset.id));
+fileList.addEventListener('click', async function (event) {
+  const button = event.target.closest('button[data-id]');
+  if (!button || archive) return;
+  const id = Number(button.dataset.id);
+  if (button.classList.contains('edit-button')) return beginEdit(id);
+  const file = files.find(f => Number(f.id) === id);
+  if (!file || !window.confirm('Удалить «' + file.name + '» из каталога ' + file.owner + '? Восстановить через сайт будет нельзя.')) return;
+  button.disabled = true;
+  try {
+    await requestJson('/api/files/' + id, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    if (el('editingId').value === String(id)) clearForm();
+    resetUpload();
+    showToast('Удалено.');
+    await loadFiles(false);
+  } catch (error) {
+    showToast(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 form.addEventListener('submit', async function (event) {
@@ -240,10 +350,14 @@ document.getElementById('refreshButton').addEventListener('click', function () {
 function showCatalog(inArchive) {
   archive = inArchive;
   const admin = user.role === 'admin';
-  el('catalogTitle').textContent = archive ? 'Архив' : admin ? 'Все каталоги' : 'Мой каталог';
+  el('catalogTitle').textContent = archive ? 'Архив' : admin ? 'Панель администратора' : 'Мой каталог';
   el('catalogInfo').textContent = archive ? 'Старые записи доступны только для чтения. Имена владельцев не подтверждены.'
-    : admin ? 'Вы видите записи всех пользователей.' : 'Ваши записи доступны вам и администратору.';
+    : admin ? 'Все каталоги · Выберите владельца, чтобы посмотреть его файлы.' : 'Файлы доступны вам и администратору. Используйте учебные материалы.';
   el('archive').hidden = !admin;
+  el('uploadPanel').hidden = archive;
+  el('ownerFilter').hidden = !admin;
+  el('search').value = el('ownerFilter').value = '';
+  resetUpload();
   el('archive').textContent = archive ? 'Вернуться к каталогам' : 'Открыть архив';
   el('editor').hidden = archive;
   el('newFileButton').hidden = archive;
@@ -259,6 +373,9 @@ function showSession(profile) {
   user = profile;
   archive = false;
   files = [];
+  resetUpload();
+  el('search').value = '';
+  updateOwners();
   renderFiles();
   clearForm();
   el('accountDetails').open = false;
