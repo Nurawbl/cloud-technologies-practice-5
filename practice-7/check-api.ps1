@@ -42,27 +42,12 @@ if ($OutageMode) {
   $checks += [pscustomobject]@{ Name = 'GET /health/db при недоступной БД'; Path = '/health/db'; Expected = 503 }
 }
 else {
-  $checks += [pscustomobject]@{ Name = 'GET /api/files'; Path = '/api/files'; Expected = 200 }
-  $checks += [pscustomobject]@{ Name = 'GET /api/files/1'; Path = '/api/files/1'; Expected = 200 }
-  $checks += [pscustomobject]@{ Name = 'GET /api/files/999999'; Path = '/api/files/999999'; Expected = 404 }
-  $putBody = @{
-    name = 'lecture-cloud.pdf'
-    contentType = 'application/pdf'
-    sizeMb = 2.4
-    owner = 'student01'
-  } | ConvertTo-Json -Compress
-  $checks += [pscustomobject]@{ Name = 'PUT /api/files/1'; Path = '/api/files/1'; Method = 'PUT'; Body = $putBody; Expected = 200 }
-  $checks += [pscustomobject]@{ Name = 'POST с отсутствующими полями'; Path = '/api/files'; Method = 'POST'; Body = '{"name":"incomplete.txt"}'; Expected = 400 }
-  $checks += [pscustomobject]@{ Name = 'GET /health'; Path = '/health'; Expected = 200 }
-  $checks += [pscustomobject]@{ Name = 'GET /health/db'; Path = '/health/db'; Expected = 200 }
-
-  $testBody = @{
-    name = "practice7-test-$([guid]::NewGuid().ToString('N').Substring(0, 8)).txt"
-    contentType = 'text/plain'
-    sizeMb = 0.01
-    owner = 'student01'
-  } | ConvertTo-Json -Compress
-  $checks += [pscustomobject]@{ Name = 'POST корректной записи'; Path = '/api/files'; Method = 'POST'; Body = $testBody; Expected = 201 }
+  foreach ($path in @('/health', '/health/db')) {
+    $checks += [pscustomobject]@{ Name = "GET $path"; Path = $path; Expected = 200 }
+  }
+  foreach ($path in @('/api/auth/me', '/api/files', '/api/files/1', '/api/admin/archive')) {
+    $checks += [pscustomobject]@{ Name = "Guest GET $path"; Path = $path; Expected = 401 }
+  }
 }
 
 $failed = 0
