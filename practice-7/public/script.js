@@ -198,6 +198,8 @@ async function loadFiles(showLoading) {
     const data = await requestJson(archive ? '/api/admin/archive' : '/api/files');
     if (current !== revision) return;
     if (!Array.isArray(data)) throw new Error('Сервер вернул неожиданный формат списка');
+    // A catalog response is itself a successful PostgreSQL read, even for an empty list.
+    setStorageStatus('online');
     files = data;
     updateOwners();
     renderFiles();
@@ -205,27 +207,51 @@ async function loadFiles(showLoading) {
     if (current !== revision) return;
     files = [];
     renderFiles();
+    checkDatabase();
     setListMessage('Не удалось загрузить каталог: ' + error.message + '. Попробуйте обновить страницу.', true);
   }
 }
 
+const storageStates = {
+  online: ['API и база доступны', 'Подключено'],
+  offline: ['База недоступна', 'Недоступно'],
+  unknown: ['Статус не подтверждён', 'Нет данных'],
+  disconnected: ['Нет соединения с сетью', 'Нет сети']
+};
+let storageRevision = 0;
+
+function setStorageStatus(state) {
+  // Invalidate older probes so a late failure cannot overwrite a newer read.
+  storageRevision++;
+  const [label, detail] = storageStates[state];
+  el('healthDot').className = 'status-dot ' + state;
+  el('dbDot').className = 'mini-status ' + state;
+  el('healthLabel').textContent = label;
+  el('dbLabel').textContent = detail;
+}
+
 async function checkDatabase() {
-  const dot = document.getElementById('healthDot');
-  const dbDot = document.getElementById('dbDot');
-  const label = document.getElementById('healthLabel');
-  const dbLabel = document.getElementById('dbLabel');
+  const current = ++storageRevision;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  let state = 'unknown';
   try {
-    const result = await requestJson('/health/db');
-    dot.className = 'status-dot online';
-    dbDot.className = 'mini-status online';
-    label.textContent = 'API и база доступны';
-    dbLabel.textContent = result.database === 'connected' ? 'Подключено' : 'Доступно';
-  } catch (_error) {
-    dot.className = 'status-dot offline';
-    dbDot.className = 'mini-status offline';
-    label.textContent = 'Проблема соединения';
-    dbLabel.textContent = 'Недоступно';
+    const response = await fetch('/api/storage/status', {
+      signal: controller.signal, cache: 'no-store'
+    });
+    const result = await response.json();
+    if (response.ok && result?.status === 'ok' && result.database === 'connected') {
+      state = 'online';
+    } else if (response.status === 503 && result?.status === 'degraded' && result.database === 'unavailable') {
+      state = 'offline';
+    }
+  } catch {
+    // A blocked request, timeout or unexpected response says nothing about PostgreSQL.
+    if (navigator.onLine === false) state = 'disconnected';
+  } finally {
+    clearTimeout(timeout);
   }
+  if (current === storageRevision) setStorageStatus(state);
 }
 
 function clearForm() {
@@ -344,7 +370,6 @@ document.getElementById('newFileButton').addEventListener('click', function () {
 });
 document.getElementById('refreshButton').addEventListener('click', function () {
   loadFiles(true);
-  checkDatabase();
 });
 
 function showCatalog(inArchive) {
@@ -460,6 +485,11 @@ async function restore() {
     el('signIn').disabled = false;
   }
 }
+window.addEventListener('offline', () => setStorageStatus('disconnected'));
+window.addEventListener('online', checkDatabase);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checkDatabase();
+});
 restore();
 checkDatabase();
 setInterval(() => { if (!document.hidden) checkDatabase(); }, 60000);

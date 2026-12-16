@@ -46,11 +46,11 @@ function createApp(db, env = process.env) {
       'Content-Security-Policy': "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       'Cache-Control': 'no-store'
     });
-    res.on('finish', () => console.log(new Date().toISOString(), req.method, req.route?.path || '-', res.statusCode));
+    res.on('finish', () => console.log(new Date().toISOString(), req.method, Array.isArray(req.route?.path) ? req.path : req.route?.path || '-', res.statusCode));
     next();
   });
   app.get('/health', (_req, res) => res.json({ status: 'ok', variant: env.STUDENT_VARIANT || '10', time: new Date().toISOString() }));
-  app.get('/health/db', throttle(60, 1), wrap(async (_req, res) => {
+  app.get(['/health/db', '/api/storage/status'], throttle(60, 1), wrap(async (_req, res) => {
     try {
       await init();
       await db.query('SELECT 1');
